@@ -1,20 +1,7 @@
 "use strict";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
-const colors = [
-  "#146853",
-  "#4474d2",
-  "#9360bf",
-  "#c76533",
-  "#169bb2",
-  "#ad517f",
-  "#a58a1e",
-  "#374259",
-  "#ad423c",
-  "#28768c",
-  "#688238",
-  "#592563",
-];
+const colors = Array.from({ length: 12 }, (_, i) => "var(--plot" + i + ")");
 const num = (x, d = 0) =>
   x.toLocaleString("sr-Latn-RS", {
     minimumFractionDigits: d,
@@ -82,7 +69,7 @@ function chart(series, labels, unit = " €") {
   let svg = "";
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hi - lo) * i) / 4;
-    svg += `<path d="M${x0} ${y(v)}h${span}" stroke="#e2e9e6" stroke-dasharray="4 4"/><text x="${x0 - 11}" y="${y(v) + 4}" text-anchor="end">${axis(v)}</text>`;
+    svg += `<path d="M${x0} ${y(v)}h${span}" stroke="var(--grid)" stroke-dasharray="4 4"/><text x="${x0 - 11}" y="${y(v) + 4}" text-anchor="end">${axis(v)}</text>`;
   }
   labels.forEach((t, i) => {
     if (
@@ -97,7 +84,7 @@ function chart(series, labels, unit = " €") {
     svg += `<polyline points="${points}" fill="none" stroke="${colors[s.i]}" stroke-width="2.7" stroke-linejoin="round"/><circle cx="${x(labels.length - 1)}" cy="${y(s.data.at(-1))}" r="3.5" fill="${colors[s.i]}"/>`;
   });
   $("#plot").innerHTML =
-    `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-size="13" fill="#657a72" role="img" aria-label="Kretanje vrednosti"><g>${svg}</g><path id="cross" stroke="#8d9f99" stroke-dasharray="3 3"/></svg><div hidden class="tip"></div></div><div class="legend">${series.map((s) => `<button class="${hidden.has(s.key) ? "off" : ""}">${dot(s.i)}${s.text}</button>`).join("")}</div>`;
+    `<div class="chart"><svg viewBox="0 0 ${W} ${H}" font-size="13" fill="var(--muted)" role="img" aria-label="Kretanje vrednosti"><g>${svg}</g><path id="cross" stroke="var(--muted)" stroke-dasharray="3 3"/></svg><div hidden class="tip"></div></div><div class="legend">${series.map((s) => `<button class="${hidden.has(s.key) ? "off" : ""}">${dot(s.i)}${s.text}</button>`).join("")}</div>`;
   $$(".legend button").forEach(
     (b, i) =>
       (b.onclick = () => {
@@ -200,7 +187,9 @@ function build() {
     box +=
       field("start", "Prva godina", "", 2025, 1, 2006) +
       field("end", "Poslednja godina", "", 2025, 1, 2006) +
-      info("Iznosi su u USD. Zbir 12 uplata dodaje se na kraju svake godine.");
+      info(
+        "Isti brojevi se tumače kao USD bez konverzije iz EUR. Zbir 12 uplata dodaje se na kraju svake godine.",
+      );
   } else {
     box += field("years", "Period", "god.", 50, 1, 1);
     if (tab === "stress") {
@@ -249,6 +238,11 @@ function build() {
     info(
       "Unesi relativne udele. Zbir se automatski svodi na 100%. Nula isključuje instrument.",
     ) +
+    (hist
+      ? ""
+      : info(
+          "Godišnje stope su tvoje pretpostavke u EUR. Početne vrednosti su primeri, bez oslonca na istorijski prosek.",
+        )) +
     '<div class="mix"><small>Instrument</small><small>Udeo</small><small>' +
     (hist ? "" : "% god.") +
     "</small></div>" +
@@ -261,7 +255,20 @@ function build() {
   if (!hist)
     box +=
       "<h3>Pretpostavke</h3>" +
-      field("fee", "Godišnja naknada", "%") +
+      field("fee", "Platforma godišnje • ceo portfolio", "%") +
+      field("ter", "Godišnji TER van depozita", "%") +
+      field("commission", "Broker po nalogu", "%") +
+      field("minimum", "Minimalna provizija po nalogu", "€") +
+      field("fx", "FX po nalogu", "%") +
+      info(
+        "Za stope koje već uključuju TER unesi 0. Minimum i FX važe po instrumentu pri kupovini i prodaji, osim za depozit. Rebalans je bez troška.",
+      ) +
+      "<h3>Obnova depozita</h3>" +
+      field("resetYear", "Godina promene (0 bez promene)", "god.") +
+      field("renewal", "Nova godišnja stopa", "%") +
+      info(
+        "Nova stopa važi od početka izabrane godine. Stvarna kamata pri obnovi može se promeniti.",
+      ) +
       (prop ? "" : field("raiseBy", "Godišnji rast uplate", "%")) +
       (tab === "portfolio"
         ? field("inflation", "Inflacija godišnje", "%")
@@ -363,7 +370,8 @@ function portfolio(d) {
     card(
       "Današnja kupovna moć",
       eur(end(b.real)),
-      pct(d.rate) + " godišnje posle naknade",
+      pct(d.rate) +
+        " očekivano na početku • godišnje posle TER i platforme, pre naloga",
     ),
   );
   const series = [
@@ -403,14 +411,46 @@ function portfolio(d) {
           "Poslednje dve novčane kolone pokazuju ishod kada ceo ulog usmeriš u jedan instrument. Stope u parametrima su promenljive pretpostavke.",
         ) +
         table(
-          ["Instrument", "Udeo", "Stopa", "Samostalno", "Rezultat", "Izbor"],
+          [
+            "Instrument",
+            "Udeo",
+            "Pretpostavka EUR • početna",
+            "Samostalno",
+            "Rezultat",
+            "Izbor",
+          ],
           rows,
         ),
     ) +
       panel(
+        "Troškovi tokom perioda",
+        table(
+          [
+            "Platforma",
+            "TER",
+            "Broker i FX",
+            "Prodaja na kraju¹",
+            "Posle prodaje",
+          ],
+          [
+            [
+              eur(b.platform, 2),
+              eur(b.ter, 2),
+              eur(b.trading, 2),
+              eur(b.exitFee, 2),
+              eur(final - b.exitFee, 2),
+            ],
+          ],
+        ) +
+          info(
+            "¹ Grafikon pokazuje vrednost pre završne prodaje. Troškovi su nominalni, bez izgubljenog prinosa. Minimum može potrošiti ceo mali nalog.",
+          ),
+      ) +
+      coverage() +
+      panel(
         "Kako računamo",
         info(
-          "Svakog meseca vraćamo zadate udele. Naknada se primenjuje na ceo portfolio. Nafta i kuće modeluju samo promenu cene, bez troška držanja i rente. Za kupovinu na kredit koristi Nekretnine.",
+          "Svakog meseca vraćamo zadate udele. Naknada platforme se primenjuje na ceo portfolio. TER se primenjuje na udele van depozita. Nafta i kuće modeluju samo promenu cene, bez troška držanja i rente. Za kupovinu na kredit koristi Nekretnine.",
         ),
       ),
   );
@@ -453,6 +493,7 @@ function stress(d) {
     n,
     eur(d[k].loss),
     eur(d[k].sold),
+    eur(d[k].trading, 2),
     eur(d[k].skipped),
     eur(Math.max(...d[k].missing)),
     eur(end(d[k].net)),
@@ -483,7 +524,8 @@ function stress(d) {
         [
           "Scenario",
           "Pad u novcu",
-          "Prodato",
+          "Prodato bruto",
+          "Broker i FX",
           "Preskočeno",
           "Maks. manjak",
           "Kraj",
@@ -494,6 +536,45 @@ function stress(d) {
           "Pad nastupa pre prinosa i ne pogađa depozit i rezervu. Tokom nezaposlenosti nema uplata. Troškovi prvo smanjuju rezervu, zatim ulaganja. Ostatak je beskamatni manjak koji pokrivaju buduće uplate. Rezerva se ne dopunjava automatski.",
         ),
     ),
+  );
+}
+function coverage() {
+  const notes = {
+    SP: "Ukupni prinos indeksa sa dividendama.",
+    ACWI: "Globalni akcijski ETF • ukupni NAV prinos.",
+    AGG: "Američke obveznice • ukupni NAV prinos ETF-a.",
+    EEM: "Tržišta u razvoju • ukupni NAV prinos ETF-a.",
+    IYR: "Akcije nekretninskih društava i REIT-ova • NAV ETF-a.",
+    IAU: "NAV trusta IAU. Razlikuje se od spot cene zlata.",
+    SLV: "NAV trusta SLV. Razlikuje se od spot cene srebra.",
+    WTI: "Spot cena nafte, bez troška držanja i rolanja fjučersa. Nije prinos investicione strategije.",
+    USA: "Case-Shiller bez rente, održavanja, poreza i troškova kupovine i prodaje.",
+    BANK: "Pretpostavljena kamata. Pri obnovi možeš promeniti stopu.",
+    X: "Korisnički definisana stopa bez referentne serije.",
+  };
+  return panel(
+    "Pokrivenost istorije • USD",
+    table(
+      ["Instrument", "Dostupne godine", "Šta meri serija"],
+      keys.map((k) => {
+        const [, , data, url] = cfg.assets[k];
+        return [
+          url
+            ? `<a href="${url}" target="_blank" rel="noopener">${k} ↗</a>`
+            : nameOf(k),
+          data.length
+            ? 2026 -
+              data.length +
+              "–2025" +
+              (data.length <= 5 ? " • kratka serija" : "")
+            : "Nema podataka",
+          `<div class="description">${notes[k]}</div>`,
+        ];
+      }),
+    ) +
+      info(
+        "USD bez konverzije u EUR. Kratke serije su ograničen uzorak. Za duže periode prikazuju se samo instrumenti sa potpunom istorijom.",
+      ),
   );
 }
 function historical(d) {
@@ -518,15 +599,15 @@ function historical(d) {
       ),
     );
   const rows = order.map((k) => {
-    const v = d.series[k],
-      ratio = end(v.index) / 100;
+    const v = d.series[k];
     return [
       k === "Mix"
         ? "Moj portfolio"
         : `<a href="${cfg.assets[k][3]}" target="_blank" rel="noopener">${k} · ${nameOf(k)}</a>`,
       usd(end(v.balance)),
       usd(end(v.balance) - paid),
-      pct((ratio ** (1 / n) - 1) * 100),
+      pct(v.cagr),
+      pct(v.mean),
       pct(Math.min(...v.rates)),
       pct(Math.min(...v.drawdown)),
     ];
@@ -571,14 +652,15 @@ function historical(d) {
           "Instrument ↗",
           "Kraj",
           "Rezultat",
-          "CAGR",
+          "Istorijski CAGR",
+          "Aritmetički prosek",
           "Najslabija godina",
           "Maks. pad",
         ],
         rows,
       ) +
         info(
-          "Pad se meri između krajeva godina, pa ne obuhvata sve padove unutar godine. CAGR je godišnji složeni prinos bez uplata. Klikni na instrument za izvor. Godišnje serije u USD ne uključuju kurs, naknade simulatora ili porez.",
+          "Pad se meri između krajeva godina, pa ne obuhvata sve padove unutar godine. CAGR je složeni godišnji prinos bez uplata. Aritmetički prosek je zbir godišnjih prinosa podeljen brojem godina. NAV već odražava troškove fonda. Klikni na instrument za izvor. Godišnje serije u USD ne uključuju kurs, naknade simulatora ili porez.",
         ),
     ) +
       panel(
@@ -587,7 +669,8 @@ function historical(d) {
           info(
             "2006–2025: S&P 500 sa dividendama, decembarski prosek WTI (EIA) i indeks cena kuća Case-Shiller SAD (FRED). Nafta ne uključuje trošak fjučersa, kuće ne uključuju rentu. Za 2021–2025 dodati su iShares NAV prinosi. Istorija je ugrađena i ne osvežava se automatski.",
           ),
-      ),
+      ) +
+      coverage(),
     mode === 2 ? "%" : mode ? "" : " $",
   );
 }
@@ -596,8 +679,8 @@ function propertyView(d) {
     card("Neto posle prodaje", eur(d.exit), "Uključuje uložene viškove kirije"),
     card(
       "Isti novac u portfoliju",
-      eur(end(d.alternative)),
-      eur(d.exit - end(d.alternative)) + " razlika nekretnine",
+      eur(d.alternativeExit),
+      eur(d.exit - d.alternativeExit) + " razlika nekretnine",
     ),
     card(
       "Prva mesečna razlika",
@@ -649,7 +732,7 @@ function propertyView(d) {
         rows,
       ) +
         info(
-          "Kirija je fiksna. Prazni meseci i godišnje održavanje raspoređeni su ravnomerno. Višak kirije se ulaže u portfolio. Alternativa prima isti početni kapital i svaku doplatu vlasnika. Trošak prodaje se odbija samo u završnoj kartici.",
+          "Kirija je fiksna. Prazni meseci i godišnje održavanje raspoređeni su ravnomerno. Višak kirije se ulaže u portfolio. Alternativa prima isti početni kapital i svaku doplatu vlasnika. Završne kartice uključuju prodaju nekretnine i izlazne naloge portfolija na obe strane. Krive su pre prodaje.",
         ),
     ),
   );

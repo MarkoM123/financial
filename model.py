@@ -1,4 +1,5 @@
 """Mesečna simulacija u EUR. Svi ulazni procenti su u procentnim poenima."""
+from costs import Orders
 from math import isfinite, prod, expm1, log1p
 from dataclasses import dataclass, asdict, replace
 
@@ -33,7 +34,10 @@ class Inputs:
     bond: float = 3
     gold: float = 4
     deposit: float = 2
+    resetYear: int = 0
+    renewal: float = 2
     weight: float = 60
+    fee: float = 0
     ter: float = .07
     commission: float = .05
     minimum: float = 1.25
@@ -74,12 +78,13 @@ def parse(raw):
             hi=1e9
         if k in ('old','new'): lo=1
         if k in ('years','term','shock'): lo,hi=1,50
-        if k in ('growth','new_growth','rents','leases','equity','world','bond','gold','deposit','budget_growth','inflation'):
+        if k in ('growth','new_growth','rents','leases','equity','world','bond','gold','deposit','renewal','budget_growth','inflation'):
             lo,hi=-30,40
+        if k=='resetYear': hi=50
         if k=='asset': hi=5
         if k=='vacancy': hi=12
         if k=='job': hi=60
-        if k in ('commission','fx','ter'): hi=10
+        if k in ('commission','fx','ter','fee'): hi=10
         if not lo<=x<=hi: raise ValueError(f'{k} mora biti u rasponu {lo} do {hi}.')
         defaults[k]=x
     p=Inputs(**defaults)
@@ -95,7 +100,9 @@ def payment(P,rate,months):
 
 def portfolio(p):
     w=p.weight/100
-    return [p.equity,p.world,p.bond,p.gold,p.deposit,w*p.equity+(1-w)*p.bond][p.asset]
+    mixed = w*(1+p.equity/100)**(1/12)+(1-w)*(1+p.bond/100)**(1/12)
+    deposit = p.renewal if p.resetYear==1 else p.deposit
+    return [p.equity,p.world,p.bond,p.gold,deposit,100*(mixed**12-1)][p.asset]
 
 
 def simulate(p,key,stress='',detail=False):
@@ -114,14 +121,15 @@ def simulate(p,key,stress='',detail=False):
     ann=payment(loan,p.interest,p.term*12)
     leverage=100*loan/new if new else 0
     depo=p.asset==4
-    def fee(x):
-        return 0 if depo or x<=0 else min(x,max(p.minimum,x*p.commission/100)+x*p.fx/100)
+    shares = (p.weight/100,1-p.weight/100) if p.asset==5 else (1,)
+    orders = Orders(() if depo else shares,p.commission,p.minimum,p.fx)
+    fee = orders.fee
     fees=fee(upfront)
     fund=upfront-fees
     # Mesec kupovine, nabavna vrednost, broj jedinica
     price=1.
     lots=[[0,fund,fund]] if fund else []
-    gap=withdraw=paid=received=interest=principal=charges=installments=0
+    peak_gap=gap=withdraw=paid=received=interest=principal=charges=installments=0
     invested=upfront
     data=[]
     annual=[]
@@ -168,15 +176,31 @@ def simulate(p,key,stress='',detail=False):
         flow=income+gross-tax-lease-c-due
         if m==1:first=flow
         if m<=12:longest+=flow
-        growth=((1+(.02 if stress=='low' and y<10 else R/100))*(1 if depo else 1-p.ter/100))**(1/12)
+        rate = p.renewal if depo and p.resetYear and y+1>=p.resetYear else R
+        if stress=='low' and y<10:
+            raw = 1.02**(1/12)
+        elif p.asset==5:
+            w = p.weight/100
+            raw = w*(1+p.equity/100)**(1/12)+(1-w)*(1+p.bond/100)**(1/12)
+        else:
+            raw = (1+rate/100)**(1/12)
+        growth=raw if depo else raw*(1-p.ter/100)**(1/12)
+        growth*=(1-p.fee/100)**(1/12)
         if not depo and ((stress in ('crash','combo','forced') and m==shock)
                          or (stress=='crash10' and m==120) or (stress=='crash5' and m==60)):
             growth*=1-p.loss/100
-        price*=growth
+        if growth==0:
+            # A total loss cancels existing units. Later purchases start afresh.
+            lots.clear()
+            price=1.
+        else:
+            price*=growth
         fund*=growth
         buy=sell=comm=0
         if flow>=0:
-            buy=flow
+            repay=min(flow,gap)
+            gap-=repay
+            buy=flow-repay
             comm=fee(buy)
             invested+=buy
             fund+=buy-comm
@@ -187,9 +211,7 @@ def simulate(p,key,stress='',detail=False):
             need=-flow-use
             if need>0:
                 # Bruto prodaja pokriva i izlaznu proviziju.
-                sell=min(fund,need if depo else max((need+p.minimum)/(1-p.fx/100),
-                         need/(1-(p.fx+p.commission)/100)))
-                comm=fee(sell)
+                sell,comm=orders.sale(fund,need)
                 gap+=max(0,need-sell+comm)
                 if detail:
                     units=sell/price
@@ -204,6 +226,7 @@ def simulate(p,key,stress='',detail=False):
                             break
                 fund-=sell
                 withdraw+=sell
+        peak_gap=max(peak_gap,gap)
         fees+=comm
         if detail:
             data.append([m,income,lease,gross,tax,c,due,it,due-it,balance,flow,buy,sell,comm,
@@ -218,7 +241,7 @@ def simulate(p,key,stress='',detail=False):
                 debt=balance,loan=loan,down=(p.new if buying else 0)+purchase-loan,ltv=leverage,limit=leverage>p.ltv+1e-7,
                 missing=max(0,loan-p.ltv*p.new/100),fees=fees,init=upfront,first=first,year1=longest,
                 paid=paid,received=received,interest=interest,principal=principal,charges=charges,
-                ann=ann,invested=invested,gap=gap,withdraw=withdraw,annual=annual,rows=data,
+                ann=ann,invested=invested,gap=gap,peak_gap=peak_gap,withdraw=withdraw,annual=annual,rows=data,
                 costs=sale_cost+purchase,tax=est_tax,liquidated=net-est_tax-fee(fund))
 
 

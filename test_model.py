@@ -36,7 +36,10 @@ class TestModel(unittest.TestCase):
         self.assertAlmostEqual(roots[4][1],627.83,2)
 
     def test_stress(self):
-        self.assertGreater(simulate(Inputs(expense=60000),'C','combo')['gap'],9900)
+        stressed=simulate(Inputs(expense=60000),'C','combo',detail=True)
+        self.assertGreater(stressed['peak_gap'],9900)
+        self.assertEqual(stressed['peak_gap'],max(row[18] for row in stressed['rows']))
+        self.assertEqual(stressed['gap'],0)
         self.assertEqual(simulate(Inputs(),'BR','combo')['withdraw'],0)
         self.assertGreater(simulate(Inputs(),'B','combo')['withdraw'],0)
         self.assertEqual(simulate(Inputs(asset=4),'A','crash')['net'],simulate(Inputs(asset=4),'A')['net'])
