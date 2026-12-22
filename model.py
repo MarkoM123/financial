@@ -1,5 +1,5 @@
 """Mesečna simulacija u EUR. Svi ulazni procenti su u procentnim poenima."""
-from math import isfinite, prod
+from math import isfinite, prod, expm1, log1p
 from dataclasses import dataclass, asdict, replace
 
 
@@ -90,7 +90,7 @@ def parse(raw):
 
 def payment(P,rate,months):
     i=rate/1200
-    return P*i/(1-(1+i)**-months) if i else P/months
+    return P*i/(-expm1(-months*log1p(i))) if i and i*P else P/months
 
 
 def portfolio(p):

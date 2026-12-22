@@ -1,26 +1,40 @@
-# Kapital 1.0
+# Kapital 2.0
 
-Početne vrednosti su izmišljeni primeri. Zameni ih svojim iznosima pre poređenja.
+Lokalni simulator ulaganja sa grafikonima na srpskom. Potrebni su Python 3.10+ i pregledač. Nema dodatnih Python paketa, naloga ili API ključeva.
 
-Lokalni kalkulator za poređenje stambenih kredita, zakupa, izdavanja i ulaganja. Interfejs je na srpskom jeziku. Potreban je Python 3.10 ili noviji i savremeni pregledač. Nema dodatnih paketa.
+```sh
+git clone https://github.com/MarkoM123/financial.git
+cd financial
+python app.py
+```
 
-## Pokretanje
+Na Windowsu možeš da koristiš i Pokreni.bat. Na Linuxu ili macOS-u koristi python3 ako je potrebno. Aplikacija otvara lokalnu adresu na 127.0.0.1. Za ručno otvaranje koristi `python app.py --no-browser`. Zaustavi server sa Ctrl+C.
 
-Raspakuj ceo ZIP. Na Windowsu dvaput klikni na Pokreni.bat. Na macOS-u i Linuxu u direktorijumu projekta pokreni `python3 app.py`. Ako se pregledač ne otvori, kopiraj adresu iz terminala. Za završetak pritisni Ctrl+C u terminalu.
+## Prvi eksperiment
 
-Server sluša samo na 127.0.0.1. Računanje radi bez interneta. Plan čuvaj kao JSON i ponovo ga učitaj za nastavak. Izvezi tabele u CSV za analizu. Datoteke sa ličnim podacima čuvaj van repozitorijuma.
+1. Otvori **Portfolio**, pomeri klizače za početni ulog, mesečnu uplatu i broj godina. Pod Parametri na telefonu su iste kontrole.
+2. Izaberi **Sirovine** ili napravi svoju raspodelu. Udeo 2 prema 1 znači dve trećine prema jednoj trećini. Kolona % god. određuje pretpostavljeni prinos. Izbor **Poredi instrumente** poredi ceo portfolio sa ulaganjem istog novca u svaki izabrani instrument zasebno.
+3. Otvori **Istorija** i uporedi vrednosti, indeks od 100 i pad od prethodnog maksimuma. Klikni na legendu da sakriješ liniju. Izaberi period 2021–2025 za sve dostupne serije.
+4. U **Stres testu** podesi vreme, trajanje i iznos svakog događaja. Za kratak period koristi **Rasporedi šokove unutar perioda**. Prati promene rezerve, ulaganja i manjka na zasebnim prikazima.
+5. Pod **Nekretnine** menjaj učešće, kredit, kiriju, prazne mesece i troškove. **Stanovanje** otvara prethodni kalkulator sa posebnim parametrima i uvozom starih planova.
 
-## Kako koristiti rezultate
+Sačuvaj plan kao JSON. Izvoz CSV sadrži sve serije iz izabranog prikaza, uključujući skrivene linije. Planovi ostaju na računaru. Izbegavaj deljenje fajlova sa ličnim iznosima.
 
-1. Unesi vrednosti stanova, raspoloživu štednju, mesečni budžet, prihode od izdavanja i izdatke za zakup. Budžet predstavlja novac raspoloživ za stanovanje i ulaganje posle redovnih ostalih troškova.
-2. U naprednim parametrima proveri inflaciju, rast cena i kirija, prazne mesece, poreze, provizije, rezervu i maksimalni odnos kredita i vrednosti stana.
-3. Uporedi osam strategija. Proveri i da li možeš finansirati učešće i mesečne obaveze. Pregledaj plan otplate i stresne scenarije.
-4. Promeni instrument ulaganja između američkih ili globalnih akcija, obveznica, zlata, depozita i mešovitog portfolija.
+## Podaci i ograničenja
 
-Simulacija koristi mesečne tokove u EUR i anuitetski kredit. Neto imovina uključuje nekretnine i finansijsku imovinu umanjene za dug. Realne vrednosti uzimaju u obzir inflaciju. Stope prinosa su pretpostavke. Poreski model je pojednostavljen i ne zamenjuje obračun stvarnih obaveza.
+Projekcije u EUR koriste stalne ilustrativne stope, mesečno vraćanje ciljnih udela i naknadu na ceo portfolio. Uplate stižu na kraju meseca. Rezerva je odvojena i pojavljuje se u stres testu. Pad je jednokratan i jednako pogađa sve osim depozita i rezerve. Gubitak posla zaustavlja uplate i dodaje mesečni manjak. Troškovi se pokrivaju iz rezerve pa prodajom ulaganja. Nepokriveni iznos se vodi bez kamate i pokriva iz narednih uplata.
 
-Istorija sadrži godišnje prinose u USD za S&P 500 od 2006. do 2025. i za ACWI, AGG i IAU od 2021. do 2025. Izvori su povezani u interfejsu. Podaci su ugrađeni u model.py, bez automatskog ažuriranja. Rezultat investitora u EUR zavisi i od kursa. Istorijski prinosi ne garantuju buduće rezultate.
+Istorija koristi godišnje podatke u USD bez konverzije. Isti brojevi za ulog i uplate tumače se kao dolari. Zbir uplata se knjiži krajem godine. Portfolio se vraća na zadate udele jednom godišnje. Ako podaci za izabrani instrument nedostaju, izostavlja se kriva portfolija. Padovi unutar godine nisu vidljivi.
 
-## Provera
+| Period | Izvori |
+|---|---|
+| 2006–2025 | [S&P 500 sa dividendama](https://www.slickcharts.com/sp500/returns/details), [WTI decembarski prosek](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=RWTC&f=M), [Case-Shiller SAD za decembar](https://fred.stlouisfed.org/series/CSUSHPINSA) |
+| 2021–2025 | iShares NAV prinosi za ACWI, EEM, AGG, IAU, SLV i IYR. Linkovi su u tabeli rezultata i engine.py. |
 
-Pokreni `python -m unittest -v` iz korena projekta. Za pokretanje bez otvaranja pregledača koristi `python app.py --no-browser`.
+Istorijski podaci su ugrađeni bez automatskog ažuriranja. WTI i indeks kuća mere promenu cene. Ne uključuju fjučerse, skladištenje ili kiriju. Depozit i sopstveni instrument imaju samo projekcije.
+
+Kupovina za izdavanje koristi zaseban početni kapital (učešće i troškovi kupovine), fiksnu kiriju i anuitetski kredit. Višak se reinvestira. Alternativni portfolio prima isti početni kapital i iznose mesečnih doplata za nekretninu. Završni iznos posle prodaje odbija zadati trošak prodaje. Novi simulator ne obračunava porez na kapitalnu dobit.
+
+## Razvoj
+
+Pokreni `python -m unittest -v` iz korena projekta. Obračun je u engine.py, HTTP server u app.py, interfejs u web/lab.html i web/lab.js. Modul za stanovanje ostaje u model.py i web/ui.js.

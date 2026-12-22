@@ -1,5 +1,6 @@
 """Kapital — lokalni interfejs, bez eksternih zavisnosti."""
 import json
+import engine
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,22 +40,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allowed():return self.send_error(403)
+        if self.path=='/lab-config':
+            return self.send(json.dumps(dict(assets=engine.ASSETS,defaults=engine.DEFAULTS)).encode())
         if self.path=='/config':
             return self.send(json.dumps(dict(defaults=asdict(Inputs()),names=NAMES,assets=ASSETS,history=HISTORY)).encode())
-        routes={'/':('index.html','text/html'),'/style.css':('style.css','text/css'),'/ui.js':('ui.js','text/javascript')}
+        routes={'/':('lab.html','text/html'),'/lab.js':('lab.js','text/javascript'),'/housing':('index.html','text/html'),'/style.css':('style.css','text/css'),'/ui.js':('ui.js','text/javascript')}
         if self.path not in routes:return self.send_error(404)
         file,mime=routes[self.path]
         self.send((ROOT/file).read_bytes(),mime)
 
     def do_POST(self):
-        if not self.allowed() or self.path!='/compute' or self.headers.get_content_type()!='application/json':
+        if not self.allowed() or self.path not in ('/compute','/simulate') or self.headers.get_content_type()!='application/json':
             return self.send_error(403)
         try:
             size=int(self.headers.get('Content-Length',0))
             if not 0<size<=16384:raise ValueError('Neispravna veličina zahteva.')
             data=json.loads(self.rfile.read(size))
             if not isinstance(data,dict): raise ValueError('Neispravan zahtev.')
-            result=calculate(data)
+            result=engine.compute(data) if self.path=='/simulate' else calculate(data)
             self.send(json.dumps(result,allow_nan=False).encode())
         except (ValueError,ArithmeticError,TypeError) as exc:
             self.send(json.dumps({'error':str(exc)}).encode(),code=400)
