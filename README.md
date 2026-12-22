@@ -38,3 +38,20 @@ Kupovina za izdavanje koristi zaseban početni kapital (učešće i troškovi ku
 ## Razvoj
 
 Pokreni `python -m unittest -v` iz korena projekta. Obračun je u engine.py, HTTP server u app.py, interfejs u web/lab.html i web/lab.js. Modul za stanovanje ostaje u model.py i web/ui.js.
+
+## Stope, troškovi i provera podataka
+
+Istorijski CAGR je geometrijska godišnja stopa bez doplata. Aritmetički prosek je zbir stopa podeljen brojem godina. Prikazani očekivani prinos potiče iz korisničkih pretpostavki u EUR. Godišnje stope su efektivne. Početni primeri za oba modula nisu procene budućih tržišnih prinosa. Za depozit godina promene 0 zadržava prvu stopu, a 1 primenjuje novu odmah.
+
+Provera ugrađenih podataka 22.12.2026. obuhvatila je svih 90 godišnjih stopa. Za S&P je korišćena kolona Total Return, za WTI i Case-Shiller procentualna promena decembarskih vrednosti, a za šest iShares proizvoda red Total Return po NAV-u. IAU i SLV prate konkretne trustove. Njihov prinos može odstupati od spot cene metala. WTI spot ne predstavlja ukupan prinos ulaganja preko fjučersa. Cene kuća izostavljaju i rentu i troškove vlasnika. Za serije kraće od izabranog perioda nema dopunjavanja izmišljenim podacima. Istorijski prikaz ostaje referentno poređenje u USD bez konverzije i dodatnih troškova investitora. NAV već odražava troškove fonda.
+
+- Naknada platforme obračunava se na ceo portfolio, TER na deo van depozita. Mesečni faktor svakog godišnjeg troška je dvanaesti koren iz (1 − stopa). Upiši TER 0 ako ga pretpostavljeni prinos već uključuje. Rezerva se ne tereti.
+- Jedna zajednička stopa TER i jedna tarifa trgovanja važe za sve instrumente van depozita. Za svaki njihov nalog pri uplati i prodaji obračunava se veći iznos između minimuma i procentualne provizije, plus FX na bruto iznos. FX je trošak konverzije, ne model kretanja kursa. Za trgovanje bez konverzije postavi FX na 0. Trošak je ograničen na iznos pojedinačnog naloga. Koristi se proporcionalna raspodela, uz besplatno mesečno vraćanje ciljnih udela.
+- Grafikon prikazuje vrednost pre konačne prodaje. Troškovi izlaska obračunavaju se zasebno. Stres test uvećava prodaju za troškove izvršenja. Nepokriveni manjak otplaćuje se iz narednih viškova. Rezultat pri prodaji u modulu stanovanja uključuje pojednostavljenu procenu poreza.
+- Stari JSON planovi ostaju čitljivi u odgovarajućem modulu. Nova polja troškova su podrazumevano nula, a stara godišnja naknada simulatora ostaje naknada platforme.
+
+## Tema i testovi interfejsa
+
+Na obe stranice izaberi Sistem, Tamna ili Svetla. Pregledač pamti samo izbor teme u lokalnom kolačiću za 127.0.0.1, pa promena porta pri novom pokretanju ne utiče na izbor.
+
+Opciona provera u Chromiumu zahteva Playwright samo u razvojnom okruženju. Pokreni `python -m pip install playwright`, `python -m playwright install chromium` i zatim `python check_ui.py`. Za već instaliranu izvršnu datoteku možeš zadati promenljivu okruženja CHROMIUM.

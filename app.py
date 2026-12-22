@@ -44,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(dict(assets=engine.ASSETS,defaults=engine.DEFAULTS)).encode())
         if self.path=='/config':
             return self.send(json.dumps(dict(defaults=asdict(Inputs()),names=NAMES,assets=ASSETS,history=HISTORY)).encode())
-        routes={'/':('lab.html','text/html'),'/lab.js':('lab.js','text/javascript'),'/housing':('index.html','text/html'),'/style.css':('style.css','text/css'),'/ui.js':('ui.js','text/javascript')}
+        routes={'/theme.js':('theme.js','text/javascript'),'/':('lab.html','text/html'),'/lab.js':('lab.js','text/javascript'),'/housing':('index.html','text/html'),'/style.css':('style.css','text/css'),'/ui.js':('ui.js','text/javascript')}
         if self.path not in routes:return self.send_error(404)
         file,mime=routes[self.path]
         self.send((ROOT/file).read_bytes(),mime)
